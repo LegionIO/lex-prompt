@@ -9,6 +9,10 @@ module Legion
   module Extensions
     module Prompt
       extend Legion::Extensions::Core if defined?(Legion::Extensions::Core)
+
+      def self.data_required? # rubocop:disable Legion/Extension/DataRequiredWithoutMigrations
+        true
+      end
     end
   end
 end
