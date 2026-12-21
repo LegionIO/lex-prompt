@@ -47,7 +47,15 @@ RSpec.describe Legion::Extensions::Prompt, 'migrations' do
     client.create_prompt(name: 'greeting', template: 'Original')
     client.tag_prompt(name: 'greeting', tag: 'stable')
 
+    Sequel::Migrator.run(database, migration_path, target: 2)
+    expect(database.tables.grep(/^prompt/)).to contain_exactly(:prompts, :prompt_versions)
+
+    Sequel::Migrator.run(database, migration_path, target: 1)
+    expect(database.tables.grep(/^prompt/)).to eq([:prompts])
+
     Sequel::Migrator.run(database, migration_path, target: 0)
+    expect(database.tables.grep(/^prompt/)).to be_empty
+
     Sequel::Migrator.run(database, migration_path)
 
     expect(database[:unrelated_records].all).to eq([{ value: 'preserved' }])

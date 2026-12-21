@@ -18,7 +18,9 @@ Versioned prompt management for LegionIO. Stores LLM prompt templates with immut
 lib/legion/extensions/prompt/
   version.rb
   data/migrations/
-    001_create_prompt_tables.rb # shipped schema, applied by the framework at startup
+    001_create_prompts.rb
+    002_create_prompt_versions.rb
+    003_create_prompt_tags.rb
   helpers/
     template_renderer.rb  # ERB rendering + content_hash(template, model_params)
   runners/
@@ -36,7 +38,7 @@ spec/
 - `render_prompt` calls `get_prompt` first; returns the error hash unmodified if prompt/version not found
 - `model_params` is serialized to JSON for storage, deserialized with symbol keys on retrieval
 - The runner uses `@db` (Sequel database handle) injected via the Client constructor
-- The extension declares `data_required?`; specs apply the shipped migration rather than a separate schema fixture
+- The extension declares `data_required?` and specs apply the same three migrations as framework startup.
 
 ## Development
 

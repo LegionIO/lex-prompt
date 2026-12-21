@@ -3,7 +3,7 @@
 ## [0.2.3] - 2026-12-16
 
 ### Fixed
-- Ship the initial prompt, immutable-version, and tag migration so fresh installations can serve the prompt API.
+- Ship separate migrations for prompts (001), immutable versions (002), and tags (003) so fresh installations can serve the prompt API.
 - Declare the extension's data requirement so framework startup runs its migrations.
 - Exercise shipped migrations instead of creating a separate test-only schema.
 

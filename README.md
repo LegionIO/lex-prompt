@@ -17,9 +17,10 @@ gem 'lex-prompt'
 `lex-prompt` requires a connected `legion-data` database. During extension startup,
 LegionIO applies the migrations shipped in
 `lib/legion/extensions/prompt/data/migrations/` and records the version in the
-extension's `extensions.schema_version`. Migration 001 creates `prompts`,
-`prompt_versions`, and `prompt_tags`, including foreign keys and the unique keys
-required for named prompts, immutable version numbers, and tag upserts.
+extension's `extensions.schema_version`. Migration 001 creates `prompts`, 002
+creates `prompt_versions`, and 003 creates `prompt_tags`. This order ensures
+that each foreign key references an existing table. Unique keys enforce prompt
+names, version numbers per prompt, and tag names per prompt.
 
 Start LegionIO with its database configured and connected before using
 `GET /api/prompts`. Standalone clients must receive an already-migrated Sequel
