@@ -12,12 +12,28 @@ Versioned prompt management for LegionIO. Provides immutable versioned prompt st
 gem 'lex-prompt'
 ```
 
+### Database initialization
+
+`lex-prompt` requires a connected `legion-data` database. During extension startup,
+LegionIO applies the migrations shipped in
+`lib/legion/extensions/prompt/data/migrations/` and records the version in the
+extension's `extensions.schema_version`. Migration 001 creates `prompts`, 002
+creates `prompt_versions`, and 003 creates `prompt_tags`. This order ensures
+that each foreign key references an existing table. Unique keys enforce prompt
+names, version numbers per prompt, and tag names per prompt.
+
+Start LegionIO with its database configured and connected before using
+`GET /api/prompts`. Standalone clients must receive an already-migrated Sequel
+connection explicitly. Existing manually created tables are not silently adopted
+or replaced: reconcile those schemas and migration tracking before upgrading,
+with a backup of existing prompt data.
+
 ## Usage
 
 ```ruby
 require 'legion/extensions/prompt'
 
-client = Legion::Extensions::Prompt::Client.new
+client = Legion::Extensions::Prompt::Client.new(db: Legion::Data.connection)
 
 # Create a prompt
 client.create_prompt(
