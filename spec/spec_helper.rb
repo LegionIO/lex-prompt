@@ -11,10 +11,13 @@ module PromptSpec
 
   class << self
     def load_models(**)
-      Legion::Data::Models.load_extension(
-        path:      File.expand_path('../lib/legion/extensions/prompt/data/models', __dir__),
-        namespace: 'Legion::Extensions::Prompt::Data::Model'
-      )
+      require 'legion/extensions/prompt/data/models/prompt'
+      require 'legion/extensions/prompt/data/models/prompt_version'
+      require 'legion/extensions/prompt/data/models/prompt_tag'
+
+      Legion::Data::Models.bind_model(model: Legion::Extensions::Prompt::Data::Model::Prompt)
+      Legion::Data::Models.bind_model(model: Legion::Extensions::Prompt::Data::Model::PromptVersion)
+      Legion::Data::Models.bind_model(model: Legion::Extensions::Prompt::Data::Model::PromptTag)
     end
 
     def migrate(target: nil, **)

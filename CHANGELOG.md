@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.5] - 2026-12-31
+
+### Fixed
+- Require the fixed named model files and bind their actual classes through native Data without a separate model loader or selector.
+- Limit the Data 1.11.26 binding requirement to development fixtures and explicit embedded setup.
+
 ## [0.2.4] - 2026-12-31
 
 ### Changed

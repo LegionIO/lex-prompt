@@ -4,7 +4,11 @@ source 'https://rubygems.org'
 gemspec
 
 data_source = File.expand_path('.ci-dependencies/legion-data', __dir__)
-gem 'legion-data', path: data_source if File.directory?(data_source) && File.file?(File.join(data_source, 'legion-data.gemspec'))
+if File.directory?(data_source) && File.file?(File.join(data_source, 'legion-data.gemspec'))
+  gem 'legion-data', '>= 1.11.26', path: data_source
+else
+  gem 'legion-data', '>= 1.11.26'
+end
 
 group :development do
   gem 'rspec', '~> 3.0'

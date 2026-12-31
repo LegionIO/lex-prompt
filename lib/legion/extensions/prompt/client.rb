@@ -9,7 +9,7 @@ module Legion
         def initialize(db: nil, **)
           unless %i[Prompt PromptVersion PromptTag].all? { |name| Legion::Extensions::Prompt::Data::Model.const_defined?(name, false) }
             raise Legion::Extensions::Prompt::StorageUnavailable,
-                  'Load the prompt named models with Legion::Data::Models.load_extension after native Data setup and migrations'
+                  'Require and bind the prompt named model files through the native Data lifecycle after setup and migrations'
           end
           return if db.nil?
 

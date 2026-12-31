@@ -24,20 +24,23 @@ names, version numbers per prompt, and tag names per prompt.
 
 Start LegionIO with its database configured and connected before using
 `GET /api/prompts`. This release requires `legion-data` 1.11.24 or later. The host
-loads the three named models through `Legion::Data::Models` after the existing
-migrations. Both runner and client use those models; neither owns a connection.
+requires and binds the three named model classes after the existing migrations.
+Both runner and client use those models; neither owns a connection.
 
-For a CLI or embedded application that already configured native Data and applied
-these migrations, explicitly load the installed models before constructing a client:
+For a CLI or embedded application using `legion-data` 1.11.26 or later that already
+configured native Data and applied these migrations, explicitly require and bind
+the installed model classes before constructing a client:
 
 ```ruby
 require 'legion/extensions/prompt'
 
-Legion::Data::Models.load_extension(
-  path: File.join(Gem::Specification.find_by_name('lex-prompt').full_gem_path,
-                  'lib/legion/extensions/prompt/data/models'),
-  namespace: 'Legion::Extensions::Prompt::Data::Model'
-)
+require 'legion/extensions/prompt/data/models/prompt'
+require 'legion/extensions/prompt/data/models/prompt_version'
+require 'legion/extensions/prompt/data/models/prompt_tag'
+
+Legion::Data::Models.bind_model(model: Legion::Extensions::Prompt::Data::Model::Prompt)
+Legion::Data::Models.bind_model(model: Legion::Extensions::Prompt::Data::Model::PromptVersion)
+Legion::Data::Models.bind_model(model: Legion::Extensions::Prompt::Data::Model::PromptTag)
 client = Legion::Extensions::Prompt::Client.new
 ```
 
@@ -108,6 +111,8 @@ client.list_prompts
 - `legion-llm` — LLM execution layer; rendered prompts are passed here for inference
 
 ## Development
+
+The native lifecycle fixtures require `legion-data` 1.11.26 or later.
 
 ```bash
 bundle install
