@@ -1,41 +1,49 @@
 # frozen_string_literal: true
 
 require 'rspec'
-require 'sequel'
-require 'sequel/extensions/migration'
-require 'json'
+require 'tmpdir'
+require 'fileutils'
 
-DB = Sequel.sqlite
+module PromptSpec
+  ORIGINAL_HOME = Dir.home.freeze
+  ORIGINAL_DNS_BOOTSTRAP = ENV.fetch('LEGION_DNS_BOOTSTRAP', nil)&.freeze
+  DIRECTORY = Dir.mktmpdir('lex-prompt-spec-').freeze
 
-Sequel::Migrator.run(DB, File.expand_path('../lib/legion/extensions/prompt/data/migrations', __dir__))
-
-require 'legion/logging'
-require 'legion/settings'
-require 'legion/cache/helper'
-require 'legion/crypt/helper'
-require 'legion/data/helper'
-require 'legion/json/helper'
-require 'legion/transport/helper'
-
-module Legion
-  module Extensions
-    module Helpers
-      module Lex
-        include Legion::Logging::Helper
-        include Legion::Settings::Helper
-        include Legion::Cache::Helper
-        include Legion::Crypt::Helper
-        include Legion::Data::Helper
-        include Legion::JSON::Helper
-        include Legion::Transport::Helper
-      end
+  class << self
+    def load_models(**)
+      Legion::Data::Models.load_extension(
+        path:      File.expand_path('../lib/legion/extensions/prompt/data/models', __dir__),
+        namespace: 'Legion::Extensions::Prompt::Data::Model'
+      )
     end
 
-    module Core; end
+    def migrate(target: nil, **)
+      Legion::Data::Migration.migrate_extension(
+        path: File.expand_path('../lib/legion/extensions/prompt/data/migrations', __dir__),
+        namespace: 'Legion::Extensions::Prompt', name: 'prompt', target: target
+      )
+    end
+
+    def setup(database: 'prompts.sqlite3', **)
+      Legion::Settings[:data][:adapter] = 'sqlite'
+      Legion::Settings[:data][:creds] = { database: File.join(PromptSpec::DIRECTORY, database) }
+      Legion::Settings[:data][:local][:enabled] = false
+      Legion::Data.setup_global
+      migrate
+      load_models
+    end
   end
 end
 
+ENV['LEGION_DNS_BOOTSTRAP'] = 'false'
+ENV['HOME'] = PromptSpec::DIRECTORY
+
+require 'legion/logging'
+Legion::Logging.setup(log_file: File.join(PromptSpec::DIRECTORY, 'prompt.log'), level: 'fatal')
+require 'legion/settings'
+Dir.chdir(PromptSpec::DIRECTORY) { Legion::Settings.load(config_dir: PromptSpec::DIRECTORY) }
 require 'legion/extensions/prompt'
+PromptSpec.setup
 
 RSpec.configure do |config|
   config.expect_with :rspec do |expectations|
@@ -46,10 +54,17 @@ RSpec.configure do |config|
     mocks.verify_partial_doubles = true
   end
 
-  config.before(:each) do
-    DB[:prompt_tags].delete
-    DB[:prompt_versions].delete
-    DB[:prompts].delete
+  config.before do
+    Legion::Extensions::Prompt::Data::Model::PromptTag.dataset.delete
+    Legion::Extensions::Prompt::Data::Model::PromptVersion.dataset.delete
+    Legion::Extensions::Prompt::Data::Model::Prompt.dataset.delete
+  end
+
+  config.after(:suite) do
+    Legion::Data.shutdown
+    ENV['HOME'] = PromptSpec::ORIGINAL_HOME
+    ENV['LEGION_DNS_BOOTSTRAP'] = PromptSpec::ORIGINAL_DNS_BOOTSTRAP
+    FileUtils.remove_entry(PromptSpec::DIRECTORY)
   end
 
   config.shared_context_metadata_behavior = :apply_to_host_groups

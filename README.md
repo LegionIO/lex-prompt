@@ -1,10 +1,10 @@
 # lex-prompt
 
-Versioned prompt management for LegionIO. Provides immutable versioned prompt storage with tagged releases, variable substitution via ERB, and content-hash deduplication.
+Versioned prompt management for LegionIO. Provides immutable versioned prompt storage with tagged releases, variable substitution with `{{name}}` placeholders, and content-hash deduplication.
 
 ## Overview
 
-`lex-prompt` manages LLM prompt templates as first-class versioned artifacts. Prompts have named versions and optional tags (e.g., `stable`, `production`). Updating a prompt with unchanged content is a no-op. Variable substitution uses ERB rendering.
+`lex-prompt` manages LLM prompt templates as first-class versioned artifacts. Prompts have named versions and optional tags (e.g., `stable`, `production`). Updating a prompt with unchanged content is a no-op. Variable substitution replaces `{{variable}}` placeholders; it does not evaluate Ruby code.
 
 ## Installation
 
@@ -23,22 +23,53 @@ that each foreign key references an existing table. Unique keys enforce prompt
 names, version numbers per prompt, and tag names per prompt.
 
 Start LegionIO with its database configured and connected before using
-`GET /api/prompts`. Standalone clients must receive an already-migrated Sequel
-connection explicitly. Existing manually created tables are not silently adopted
-or replaced: reconcile those schemas and migration tracking before upgrading,
-with a backup of existing prompt data.
+`GET /api/prompts`. This release requires `legion-data` 1.11.24 or later. The host
+loads the three named models through `Legion::Data::Models` after the existing
+migrations. Both runner and client use those models; neither owns a connection.
+
+For a CLI or embedded application that already configured native Data and applied
+these migrations, explicitly load the installed models before constructing a client:
+
+```ruby
+require 'legion/extensions/prompt'
+
+Legion::Data::Models.load_extension(
+  path: File.join(Gem::Specification.find_by_name('lex-prompt').full_gem_path,
+                  'lib/legion/extensions/prompt/data/models'),
+  namespace: 'Legion::Extensions::Prompt::Data::Model'
+)
+client = Legion::Extensions::Prompt::Client.new
+```
+
+Model loading performs no migration. Missing tables raise the native Data schema
+error, and constructing a client before model loading raises
+`Legion::Extensions::Prompt::StorageUnavailable`. Construction never configures,
+connects, migrates or rebinds a database. Existing manually created tables are not
+silently adopted or replaced: reconcile those schemas and the original extension
+migration journal before upgrading, with a backup of existing prompt data.
+
+The legacy `db:` keyword remains an identity assertion for the currently selected
+native Data/model store only. Detached databases are rejected with migration guidance.
+The assertion applies only at construction; clients use the currently loaded native
+named models, including after normal lifecycle rebinding. No database handle or
+client-lifetime store identity is retained. New callers omit `db:`.
+
+The six existing runner operations remain eligible for normal fleet subscriptions.
+No helper or model operation is added to the runner surface. Existing return shapes
+are preserved, including the Array from `list_prompts` and string-valued `:error`
+results for missing prompts or versions.
 
 ## Usage
 
 ```ruby
 require 'legion/extensions/prompt'
 
-client = Legion::Extensions::Prompt::Client.new(db: Legion::Data.connection)
+client = Legion::Extensions::Prompt::Client.new
 
 # Create a prompt
 client.create_prompt(
   name: 'code-review',
-  template: 'Review this <%= language %> code for bugs:\n\n<%= code %>',
+  template: 'Review this {{language}} code for bugs:\n\n{{code}}',
   description: 'Code review prompt',
   model_params: { temperature: 0.2, max_tokens: 1000 }
 )
@@ -47,7 +78,7 @@ client.create_prompt(
 # Update (creates version 2 only if content changed)
 client.update_prompt(
   name: 'code-review',
-  template: 'Carefully review this <%= language %> code for bugs and style:\n\n<%= code %>'
+  template: 'Carefully review this {{language}} code for bugs and style:\n\n{{code}}'
 )
 # => { updated: true, name: 'code-review', version: 2 }
 
@@ -80,8 +111,8 @@ client.list_prompts
 
 ```bash
 bundle install
-bundle exec rspec
-bundle exec rubocop
+bundle exec rspec --format json --out tmp/rspec_results.json --format progress --out tmp/rspec_progress.txt
+bundle exec rubocop -A
 ```
 
 ## License

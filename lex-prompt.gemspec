@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'lib/legion/extensions/prompt/version'
+require File.expand_path('lib/legion/extensions/prompt/version', __dir__)
 
 Gem::Specification.new do |spec|
   spec.name          = 'lex-prompt'
@@ -10,7 +10,7 @@ Gem::Specification.new do |spec|
 
   spec.summary       = 'Versioned prompt management for LegionIO'
   spec.description   = 'Provides versioned prompt storage with immutable versions, tagged releases, ' \
-                       'template rendering, and a playground for testing prompts.'
+                       'placeholder rendering, and content-hash deduplication.'
   spec.homepage      = 'https://github.com/LegionIO/lex-prompt'
   spec.license       = 'MIT'
   spec.required_ruby_version = '>= 3.4'
@@ -21,7 +21,7 @@ Gem::Specification.new do |spec|
 
   spec.add_dependency 'legion-cache', '>= 1.3.11'
   spec.add_dependency 'legion-crypt', '>= 1.4.9'
-  spec.add_dependency 'legion-data', '>= 1.4.17'
+  spec.add_dependency 'legion-data', '>= 1.11.24'
   spec.add_dependency 'legion-json', '>= 1.2.1'
   spec.add_dependency 'legion-logging', '>= 1.3.2'
   spec.add_dependency 'legion-settings', '>= 1.3.14'

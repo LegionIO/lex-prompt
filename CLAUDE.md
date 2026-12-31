@@ -1,15 +1,14 @@
 # lex-prompt
 
-**Level 3 Documentation**
-- **Parent**: `/Users/miverso2/rubymine/legion/extensions-agentic/CLAUDE.md`
-- **Grandparent**: `/Users/miverso2/rubymine/legion/CLAUDE.md`
+Framework guidance: [AGENTS.md](../../AGENTS.md) and
+[LegionIO coding standards](../../docs/legionio-standards.md).
 
 ## What Is This Gem?
 
-Versioned prompt management for LegionIO. Stores LLM prompt templates with immutable versioning, tagged releases, and ERB variable substitution. Content-hash deduplication prevents spurious version creation.
+Versioned prompt management for LegionIO. Stores LLM prompt templates with immutable versioning, tagged releases, and `{{variable}}` substitution. Content-hash deduplication prevents spurious version creation.
 
 **Gem**: `lex-prompt`
-**Version**: 0.2.3
+**Version**: 0.2.4
 **Namespace**: `Legion::Extensions::Prompt`
 
 ## File Structure
@@ -37,7 +36,9 @@ spec/
 - Tags are upserted (`insert_conflict`) — re-tagging an existing tag updates the target version
 - `render_prompt` calls `get_prompt` first; returns the error hash unmodified if prompt/version not found
 - `model_params` is serialized to JSON for storage, deserialized with symbol keys on retrieval
-- The runner uses `@db` (Sequel database handle) injected via the Client constructor
+- Named `Data::Model::Prompt`, `PromptVersion`, and `PromptTag` own persistence; the runner passes no database handles.
+- Clients use models loaded explicitly through `Legion::Data::Models.load_extension`; construction never sets up or migrates Data.
+- The legacy `db:` argument checks the active native store only at construction; calls use the currently loaded named models.
 - The extension declares `data_required?` and specs apply the same three migrations as framework startup.
 
 ## Development
