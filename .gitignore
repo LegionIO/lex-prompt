@@ -4,5 +4,3 @@ Gemfile.lock
 coverage/
 tmp/
 .rspec_status
-
-.ci-dependencies/

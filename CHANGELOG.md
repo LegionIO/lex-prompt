@@ -5,6 +5,7 @@
 ### Fixed
 - Require the fixed named model files and bind their actual classes through native Data without a separate model loader or selector.
 - Limit the Data 1.11.26 binding requirement to development fixtures and explicit embedded setup.
+- Resolve published Data in the ordinary development and CI suites; remove the temporary companion source override.
 
 ## [0.2.4] - 2026-12-31
 
