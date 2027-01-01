@@ -3,7 +3,7 @@
 require 'spec_helper'
 
 RSpec.describe Legion::Extensions::Prompt::Runners::Prompt do
-  let(:client) { Legion::Extensions::Prompt::Client.new(db: DB) }
+  let(:client) { Legion::Extensions::Prompt::Client.new }
 
   describe '#create_prompt' do
     it 'creates a prompt with version 1' do
@@ -12,6 +12,13 @@ RSpec.describe Legion::Extensions::Prompt::Runners::Prompt do
       expect(result[:version]).to eq(1)
       expect(result[:name]).to eq('test')
     end
+  end
+
+  it 'propagates a native duplicate-name failure without reporting another creation' do
+    client.create_prompt(name: 'existing', template: 'Original')
+
+    expect { client.create_prompt(name: 'existing', template: 'Conflicting') }.to raise_error(Sequel::UniqueConstraintViolation)
+    expect(client.get_prompt(name: 'existing')).to include(template: 'Original', version: 1)
   end
 
   describe '#update_prompt' do

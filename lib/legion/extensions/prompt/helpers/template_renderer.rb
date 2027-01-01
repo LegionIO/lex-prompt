@@ -7,9 +7,9 @@ module Legion
     module Prompt
       module Helpers
         module TemplateRenderer
-          module_function
+          extend self
 
-          def render(template, variables: {})
+          def render(template, variables: {}, **)
             result = template.dup
             variables.each { |key, val| result.gsub!("{{#{key}}}", val.to_s) }
             result

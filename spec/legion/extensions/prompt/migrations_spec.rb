@@ -3,63 +3,64 @@
 require 'spec_helper'
 
 RSpec.describe Legion::Extensions::Prompt, 'migrations' do
-  let(:database) { Sequel.sqlite }
-  let(:migration_path) { File.expand_path('../../../../lib/legion/extensions/prompt/data/migrations', __dir__) }
-  let(:client) { Legion::Extensions::Prompt::Client.new(db: database) }
+  let(:client) { Legion::Extensions::Prompt::Client.new }
 
-  before { Sequel::Migrator.run(database, migration_path) }
-  after { database.disconnect }
-
-  it 'preserves stored versions and updated tags when startup checks migrations again' do
-    client.create_prompt(name: 'greeting', template: 'Hello {{name}}')
+  it 'preserves versions, IDs and updated tags through repeated native model loading and migrations' do
+    created = client.create_prompt(name: 'greeting', template: 'Hello {{name}}')
     client.tag_prompt(name: 'greeting', tag: 'stable', version: 1)
     client.update_prompt(name: 'greeting', template: 'Welcome {{name}}', model_params: { temperature: 0.2 })
     client.tag_prompt(name: 'greeting', tag: 'stable', version: 2)
 
-    Sequel::Migrator.run(database, migration_path)
+    expect(PromptSpec.migrate).to eq(3)
+    PromptSpec.load_models
 
+    expect(Legion::Extensions::Prompt::Data::Model::Prompt.first(name: 'greeting').id).to eq(created[:prompt_id])
     expect(client.get_prompt(name: 'greeting', version: 1)).to include(template: 'Hello {{name}}')
     expect(client.get_prompt(name: 'greeting', tag: 'stable')).to include(version: 2, model_params: { temperature: 0.2 })
     expect(client.render_prompt(name: 'greeting', tag: 'stable', variables: { name: 'Alice' }))
       .to eq(rendered: 'Welcome Alice', prompt_version: 2)
   end
 
-  it 'rejects duplicate immutable version numbers without changing the original version' do
-    client.create_prompt(name: 'greeting', template: 'Original')
-    version = database[:prompt_versions].first.except(:id)
+  it 'retains native immutable-version and tag foreign-key constraints' do
+    created = client.create_prompt(name: 'greeting', template: 'Original')
+    version = Legion::Extensions::Prompt::Data::Model::PromptVersion.first.values.except(:id)
 
-    expect { database[:prompt_versions].insert(version.merge(template: 'Conflicting')) }
+    expect { Legion::Extensions::Prompt::Data::Model::PromptVersion.insert(version.merge(template: 'Conflicting')) }
       .to raise_error(Sequel::UniqueConstraintViolation)
-    expect(client.get_prompt(name: 'greeting', version: 1)).to include(template: 'Original')
-  end
-
-  it 'prevents a tag from referencing a missing version' do
-    prompt = client.create_prompt(name: 'greeting', template: 'Original')
-
-    expect { database[:prompt_tags].insert(prompt_id: prompt[:prompt_id], tag: 'stable', version_id: -1) }
+    expect { Legion::Extensions::Prompt::Data::Model::PromptTag.insert(prompt_id: created[:prompt_id], tag: 'stable', version_id: -1) }
       .to raise_error(Sequel::ForeignKeyConstraintViolation)
+    expect(client.get_prompt(name: 'greeting', version: 1)).to include(template: 'Original')
     expect(client.get_prompt(name: 'greeting', tag: 'stable')).to eq(error: 'version_not_found')
   end
 
-  it 'rolls back dependent tables in order without removing unrelated data' do
-    database.create_table(:unrelated_records) { String :value }
-    database[:unrelated_records].insert(value: 'preserved')
+  it 'does not resolve a malformed cross-prompt tag to another prompt version' do
+    first = client.create_prompt(name: 'first', template: 'First')
+    second = client.create_prompt(name: 'second', template: 'Second')
+    other_version = Legion::Extensions::Prompt::Data::Model::PromptVersion.first(prompt_id: second[:prompt_id])
+    Legion::Extensions::Prompt::Data::Model::PromptTag.insert(prompt_id: first[:prompt_id], tag: 'crossed', version_id: other_version.id)
+
+    expect(client.get_prompt(name: 'first', tag: 'crossed')).to eq(error: 'version_not_found')
+  end
+
+  it 'rolls back the owned schema through its original extension journal while preserving core rows' do
     client.create_prompt(name: 'greeting', template: 'Original')
     client.tag_prompt(name: 'greeting', tag: 'stable')
+    journal = Legion::Data::Model::Extension.first(namespace: 'Legion::Extensions::Prompt')
+    journal_id = journal.id
 
-    Sequel::Migrator.run(database, migration_path, target: 2)
-    expect(database.tables.grep(/^prompt/)).to contain_exactly(:prompts, :prompt_versions)
+    expect(PromptSpec.migrate(target: 2)).to eq(2)
+    expect(PromptSpec.migrate(target: 1)).to eq(1)
+    expect(PromptSpec.migrate(target: 0)).to eq(0)
+    expect(Legion::Data::Model::Extension[journal_id].values[:schema_version]).to eq(0)
 
-    Sequel::Migrator.run(database, migration_path, target: 1)
-    expect(database.tables.grep(/^prompt/)).to eq([:prompts])
+    PromptSpec.migrate
+    PromptSpec.load_models
 
-    Sequel::Migrator.run(database, migration_path, target: 0)
-    expect(database.tables.grep(/^prompt/)).to be_empty
-
-    Sequel::Migrator.run(database, migration_path)
-
-    expect(database[:unrelated_records].all).to eq([{ value: 'preserved' }])
+    expect(Legion::Data::Model::Extension[journal_id]).not_to be_nil
     expect(client.list_prompts).to eq([])
     expect(client.create_prompt(name: 'greeting', template: 'Fresh')).to include(created: true, version: 1)
+  ensure
+    PromptSpec.migrate
+    PromptSpec.load_models
   end
 end

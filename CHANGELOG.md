@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.5] - 2026-12-31
+
+### Fixed
+- Require the fixed named model files and bind their actual classes through native Data without a separate model loader or selector.
+- Limit the Data 1.11.26 binding requirement to development fixtures and explicit embedded setup.
+- Resolve published Data in the ordinary development and CI suites; remove the temporary companion source override.
+
+## [0.2.4] - 2026-12-31
+
+### Changed
+- Move prompt persistence to native named Data models while retaining prompt result shapes and immutable migrations.
+- Support default clients after explicit native model loading; legacy db: checks the active store at construction without retaining a database handle.
+- Add content-free operation logging, native JSON parsing, public helper methods, and trailing keyword context.
+
 ## [0.2.3] - 2026-12-16
 
 ### Fixed
